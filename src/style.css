@@ -200,6 +200,56 @@ canvas {
   font-size: 16px;
 }
 
+#final-vegetable-settings-controls {
+  position: fixed;
+  z-index: 2;
+  top: 16px;
+  left: 488px;
+  width: 240px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 10px;
+  color: white;
+  background: rgb(20 24 32 / 88%);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+  font-size: 12px;
+}
+
+#final-vegetable-settings-controls h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.final-vegetable-setting {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid rgb(255 255 255 / 16%);
+}
+
+.final-vegetable-fields {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.final-vegetable-fields label {
+  display: grid;
+  gap: 3px;
+}
+
+.final-vegetable-fields input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 4px;
+  color: white;
+  background: rgb(255 255 255 / 10%);
+}
+
 #seed-controls {
   position: fixed;
   z-index: 2;

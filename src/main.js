@@ -105,6 +105,12 @@ const vegetableInventory = {
   cenoura: 0,
   tomate: 0,
 };
+const finalVegetableSettings = {
+  batata: { offset: { x: 0, y: 0.28, z: 0 }, scale: 0.60 },
+  cebola: { offset: { x: 0, y: 0.48, z: 0 }, scale: 0.75 },
+  cenoura: { offset: { x: 0, y: 0.28, z: 0 }, scale: 0.75 },
+  tomate: { offset: { x: 0, y: 0.28, z: 0 }, scale: 0.58 },
+};
 let vegetableModels = null;
 const GROWTH_STAGE_DURATION = 10;
 
@@ -573,22 +579,26 @@ function getVegetableModel(crop) {
   const bounds = new THREE.Box3().setFromObject(vegetable);
   const size = bounds.getSize(new THREE.Vector3());
   const height = Math.max(size.y, 0.001);
-  const cropSettings = {
-    batata: { scale: 0.60, heightOffset: 0.28, rotation: { x: 0, y: 0, z: 0 } },
-    cebola: { scale: 0.75, heightOffset: 0.48, rotation: { x: 0, y: 0, z: 0 } },
-    cenoura: { scale: 0.75, heightOffset: 0.28, rotation: { x: Math.PI / 2, y: 0, z: 0 } },
-    tomate: { scale: 0.58, heightOffset: 0.28, rotation: { x: 0, y: 0, z: 0 } },
+  const settings = finalVegetableSettings[normalizedCrop] ?? finalVegetableSettings.batata;
+  const cropRotations = {
+    batata: { x: 0, y: 0, z: 0 },
+    cebola: { x: 0, y: 0, z: 0 },
+    cenoura: { x: Math.PI / 2, y: 0, z: 0 },
+    tomate: { x: 0, y: 0, z: 0 },
   };
-  const settings = cropSettings[normalizedCrop] ?? cropSettings.batata;
-  const scale = (0.75 * settings.scale) / height;
+  const scale = settings.scale / height;
   vegetable.scale.multiplyScalar(scale);
+  vegetable.rotation.set(
+    cropRotations[normalizedCrop]?.x ?? 0,
+    cropRotations[normalizedCrop]?.y ?? 0,
+    cropRotations[normalizedCrop]?.z ?? 0,
+  );
 
   const scaledBounds = new THREE.Box3().setFromObject(vegetable);
   const scaledCenter = scaledBounds.getCenter(new THREE.Vector3());
-  vegetable.position.x -= scaledCenter.x;
-  vegetable.position.z -= scaledCenter.z;
-  vegetable.position.y = settings.heightOffset - scaledBounds.min.y;
-  vegetable.rotation.set(settings.rotation.x, settings.rotation.y, settings.rotation.z);
+  vegetable.position.x = settings.offset.x - scaledCenter.x;
+  vegetable.position.z = settings.offset.z - scaledCenter.z;
+  vegetable.position.y = settings.offset.y - scaledBounds.min.y;
 
   return vegetable;
 }
@@ -596,6 +606,54 @@ function getVegetableModel(crop) {
 createDebugToggle();
 createSeedControls();
 createVegetableInventoryControls();
+createFinalVegetableSettingsControls();
+
+function createFinalVegetableSettingsControls() {
+  const panel = document.createElement('div');
+  panel.id = 'final-vegetable-settings-controls';
+  panel.innerHTML = `
+    <h2>Última etapa dos vegetais</h2>
+    ${['batata', 'cebola', 'cenoura', 'tomate'].map((item) => `
+      <section class="final-vegetable-setting">
+        <strong>${item[0].toUpperCase()}${item.slice(1)}</strong>
+        <div class="final-vegetable-fields">
+          ${['x', 'y', 'z'].map((axis) => `
+            <label>
+              <span>Offset ${axis.toUpperCase()}</span>
+              <input type="number" step="0.01" value="${finalVegetableSettings[item].offset[axis]}" data-final-vegetable="${item}.offset.${axis}">
+            </label>
+          `).join('')}
+          <label>
+            <span>Escala</span>
+            <input type="number" min="0.01" step="0.01" value="${finalVegetableSettings[item].scale}" data-final-vegetable="${item}.scale">
+          </label>
+        </div>
+      </section>
+    `).join('')}
+  `;
+  document.body.append(panel);
+
+  panel.querySelectorAll('input').forEach((input) => {
+    input.addEventListener('input', () => {
+      const value = Number(input.value);
+      if (!Number.isFinite(value)) return;
+
+      const [crop, property, axis] = input.dataset.finalVegetable.split('.');
+      if (property === 'offset') finalVegetableSettings[crop].offset[axis] = value;
+      if (property === 'scale') finalVegetableSettings[crop].scale = Math.max(0.01, value);
+      refreshFinalVegetables();
+    });
+  });
+
+  applyDebugMode();
+}
+
+function refreshFinalVegetables() {
+  for (const mound of plantedMounds) {
+    if (mound.userData.growthStage !== 4) continue;
+    updateMoundGrowthVisual(mound, 4);
+  }
+}
 
 function createVegetableInventoryControls() {
   const panel = document.createElement('div');
@@ -676,6 +734,7 @@ function applyDebugMode() {
     document.getElementById('player-controls'),
     document.getElementById('seed-controls'),
     document.getElementById('vegetable-inventory-controls'),
+    document.getElementById('final-vegetable-settings-controls'),
   ];
 
   panels.forEach((panel) => {
