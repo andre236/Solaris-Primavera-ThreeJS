@@ -549,18 +549,25 @@ function getVegetableModel(crop) {
   if (!vegetableModels) return null;
 
   const normalizedCrop = crop.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const finalSourceNames = {
+    batata: 'batata',
+    cebola: 'cebola_4',
+    cenoura: 'cenoura',
+    tomate: 'tomate',
+  };
+  const preferredName = finalSourceNames[normalizedCrop] ?? normalizedCrop;
   const candidates = [];
   vegetableModels.traverse((object) => {
-    if (!object.name) return;
+    if (!object.name || !object.isMesh) return;
     const normalizedName = object.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if (normalizedName === normalizedCrop || normalizedName === `${normalizedCrop}_1`) {
+    if (normalizedName === preferredName) {
       candidates.push(object);
     }
   });
 
   if (candidates.length === 0) {
     vegetableModels.traverse((object) => {
-      if (!object.name) return;
+      if (!object.name || !object.isMesh) return;
       const normalizedName = object.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       if (normalizedName.startsWith(normalizedCrop)) candidates.push(object);
     });
@@ -949,6 +956,7 @@ new FBXLoader().load(
   '/Assets/Models/Vegetables/gameplay_vegetais.fbx',
   (vegetables) => {
     vegetableModels = vegetables;
+    console.log('Vegetable FBX objects:', vegetables.children.map((object) => object.name));
   },
   undefined,
   (error) => console.error('Não foi possível carregar gameplay_vegetais.fbx', error),
