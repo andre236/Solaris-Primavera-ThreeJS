@@ -106,10 +106,10 @@ const vegetableInventory = {
   tomate: 0,
 };
 const finalVegetableSettings = {
-  batata: { offset: { x: 0, y: 0.28, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.60 },
+  batata: { offset: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.38 },
   cebola: { offset: { x: 0, y: 0.48, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.75 },
-  cenoura: { offset: { x: 0, y: 0.28, z: 0 }, rotation: { x: 90, y: 0, z: 0 }, scale: 0.75 },
-  tomate: { offset: { x: 0, y: 0.28, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.58 },
+  cenoura: { offset: { x: 0, y: 0.15, z: 0 }, rotation: { x: 0, y: 0, z: -7 }, scale: 0.75 },
+  tomate: { offset: { x: 0, y: 0.17, z: 0.18 }, rotation: { x: -93, y: 0, z: 0 }, scale: 0.58 },
 };
 let vegetableModels = null;
 const GROWTH_STAGE_DURATION = 10;
