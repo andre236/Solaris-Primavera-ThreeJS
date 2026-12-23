@@ -564,7 +564,6 @@ function getVegetableModel(crop) {
   if (!source) return null;
 
   const vegetable = source.clone(true);
-  vegetable.position.set(0, 0.28, 0);
   vegetable.traverse((child) => {
     if (!child.isMesh) return;
     child.castShadow = true;
@@ -574,8 +573,22 @@ function getVegetableModel(crop) {
   const bounds = new THREE.Box3().setFromObject(vegetable);
   const size = bounds.getSize(new THREE.Vector3());
   const height = Math.max(size.y, 0.001);
-  const scale = 0.75 / height;
+  const cropSettings = {
+    batata: { scale: 0.60, heightOffset: 0.28, rotation: { x: 0, y: 0, z: 0 } },
+    cebola: { scale: 0.75, heightOffset: 0.48, rotation: { x: 0, y: 0, z: 0 } },
+    cenoura: { scale: 0.75, heightOffset: 0.28, rotation: { x: Math.PI / 2, y: 0, z: 0 } },
+    tomate: { scale: 0.58, heightOffset: 0.28, rotation: { x: 0, y: 0, z: 0 } },
+  };
+  const settings = cropSettings[normalizedCrop] ?? cropSettings.batata;
+  const scale = (0.75 * settings.scale) / height;
   vegetable.scale.multiplyScalar(scale);
+
+  const scaledBounds = new THREE.Box3().setFromObject(vegetable);
+  const scaledCenter = scaledBounds.getCenter(new THREE.Vector3());
+  vegetable.position.x -= scaledCenter.x;
+  vegetable.position.z -= scaledCenter.z;
+  vegetable.position.y = settings.heightOffset - scaledBounds.min.y;
+  vegetable.rotation.set(settings.rotation.x, settings.rotation.y, settings.rotation.z);
 
   return vegetable;
 }
