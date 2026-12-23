@@ -106,10 +106,10 @@ const vegetableInventory = {
   tomate: 0,
 };
 const finalVegetableSettings = {
-  batata: { offset: { x: 0, y: 0.28, z: 0 }, scale: 0.60 },
-  cebola: { offset: { x: 0, y: 0.48, z: 0 }, scale: 0.75 },
-  cenoura: { offset: { x: 0, y: 0.28, z: 0 }, scale: 0.75 },
-  tomate: { offset: { x: 0, y: 0.28, z: 0 }, scale: 0.58 },
+  batata: { offset: { x: 0, y: 0.28, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.60 },
+  cebola: { offset: { x: 0, y: 0.48, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.75 },
+  cenoura: { offset: { x: 0, y: 0.28, z: 0 }, rotation: { x: 90, y: 0, z: 0 }, scale: 0.75 },
+  tomate: { offset: { x: 0, y: 0.28, z: 0 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.58 },
 };
 let vegetableModels = null;
 const GROWTH_STAGE_DURATION = 10;
@@ -596,9 +596,9 @@ function getVegetableModel(crop) {
   const scale = settings.scale / height;
   vegetableSource.scale.multiplyScalar(scale);
   vegetable.rotation.set(
-    cropRotations[normalizedCrop]?.x ?? 0,
-    cropRotations[normalizedCrop]?.y ?? 0,
-    cropRotations[normalizedCrop]?.z ?? 0,
+    THREE.MathUtils.degToRad(settings.rotation.x),
+    THREE.MathUtils.degToRad(settings.rotation.y),
+    THREE.MathUtils.degToRad(settings.rotation.z),
   );
 
   vegetable.updateMatrixWorld(true);
@@ -638,6 +638,12 @@ function createFinalVegetableSettingsControls() {
             <span>Escala</span>
             <input type="number" min="0.01" step="0.01" value="${finalVegetableSettings[item].scale}" data-final-vegetable="${item}.scale">
           </label>
+          ${['x', 'y', 'z'].map((axis) => `
+            <label>
+              <span>Rotação ${axis.toUpperCase()}</span>
+              <input type="number" step="1" value="${finalVegetableSettings[item].rotation[axis]}" data-final-vegetable="${item}.rotation.${axis}">
+            </label>
+          `).join('')}
         </div>
       </section>
     `).join('')}
@@ -651,6 +657,7 @@ function createFinalVegetableSettingsControls() {
 
       const [crop, property, axis] = input.dataset.finalVegetable.split('.');
       if (property === 'offset') finalVegetableSettings[crop].offset[axis] = value;
+      if (property === 'rotation') finalVegetableSettings[crop].rotation[axis] = value;
       if (property === 'scale') finalVegetableSettings[crop].scale = Math.max(0.01, value);
       refreshFinalVegetables();
     });
