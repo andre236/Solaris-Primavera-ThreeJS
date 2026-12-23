@@ -569,14 +569,21 @@ function getVegetableModel(crop) {
   const source = candidates.sort((a, b) => a.name.length - b.name.length)[0];
   if (!source) return null;
 
-  const vegetable = source.clone(true);
+  const vegetableSource = source.clone(true);
+  vegetableSource.position.set(0, 0, 0);
+  vegetableSource.rotation.set(0, 0, 0);
+  vegetableSource.scale.set(1, 1, 1);
+
+  const vegetable = new THREE.Group();
+  vegetable.add(vegetableSource);
   vegetable.traverse((child) => {
     if (!child.isMesh) return;
     child.castShadow = true;
     child.receiveShadow = true;
   });
 
-  const bounds = new THREE.Box3().setFromObject(vegetable);
+  vegetable.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(vegetableSource);
   const size = bounds.getSize(new THREE.Vector3());
   const height = Math.max(size.y, 0.001);
   const settings = finalVegetableSettings[normalizedCrop] ?? finalVegetableSettings.batata;
@@ -587,18 +594,22 @@ function getVegetableModel(crop) {
     tomate: { x: 0, y: 0, z: 0 },
   };
   const scale = settings.scale / height;
-  vegetable.scale.multiplyScalar(scale);
+  vegetableSource.scale.multiplyScalar(scale);
   vegetable.rotation.set(
     cropRotations[normalizedCrop]?.x ?? 0,
     cropRotations[normalizedCrop]?.y ?? 0,
     cropRotations[normalizedCrop]?.z ?? 0,
   );
 
-  const scaledBounds = new THREE.Box3().setFromObject(vegetable);
+  vegetable.updateMatrixWorld(true);
+  const scaledBounds = new THREE.Box3().setFromObject(vegetableSource);
   const scaledCenter = scaledBounds.getCenter(new THREE.Vector3());
-  vegetable.position.x = settings.offset.x - scaledCenter.x;
-  vegetable.position.z = settings.offset.z - scaledCenter.z;
-  vegetable.position.y = settings.offset.y - scaledBounds.min.y;
+  vegetable.position.x = settings.offset.x;
+  vegetable.position.z = settings.offset.z;
+  vegetable.position.y = settings.offset.y;
+  vegetableSource.position.x -= scaledCenter.x;
+  vegetableSource.position.z -= scaledCenter.z;
+  vegetableSource.position.y -= scaledBounds.min.y;
 
   return vegetable;
 }
