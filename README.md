@@ -33,6 +33,8 @@ O objetivo é transformar esse protótipo em dados úteis para estimar:
 - animações de locomotion, plantio e rega;
 - sistema experimental de plantação;
 - amontoados de terra;
+- crescimento de plantações em quatro etapas;
+- vegetais da etapa final carregados do FBX `gameplay_vegetais.fbx`;
 - balão de água acima das plantações;
 - partículas de poeira e água;
 - HUD de colheita;
@@ -88,6 +90,15 @@ npm run preview
 ```
 
 ## Medindo desenvolvimento e consumo
+
+O ciclo de crescimento começa após a animação de rega e possui quatro estados:
+
+1. amontoado recém-regado;
+2. broto pequeno;
+3. planta maior;
+4. vegetal final carregado do arquivo FBX.
+
+A duração atual de cada intervalo é configurada em `GROWTH_STAGE_DURATION` no código.
 
 Sugestão para manter o experimento comparável:
 

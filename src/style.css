@@ -180,6 +180,26 @@ canvas {
   margin: 0;
 }
 
+#vegetable-inventory-controls {
+  position: fixed;
+  z-index: 2;
+  top: 16px;
+  left: 252px;
+  width: 220px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 10px;
+  color: white;
+  background: rgb(20 24 32 / 88%);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+  font-size: 12px;
+}
+
+#vegetable-inventory-controls h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
 #seed-controls {
   position: fixed;
   z-index: 2;

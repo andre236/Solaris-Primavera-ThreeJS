@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import './style.css';
 
 const scene = new THREE.Scene();
@@ -91,10 +92,21 @@ let pendingPlant = null;
 let isPlanting = false;
 let wateringAction;
 let isWatering = false;
+let harvestingAction;
+let isHarvesting = false;
+let pendingHarvest = null;
 const activeWaterPrompts = [];
 let activeWaterPromptPosition = null;
 let pendingWaterPosition = null;
 const wateringDrops = [];
+const vegetableInventory = {
+  batata: 0,
+  cebola: 0,
+  cenoura: 0,
+  tomate: 0,
+};
+let vegetableModels = null;
+const GROWTH_STAGE_DURATION = 10;
 
 const plantingFields = [];
 createPlantingFields();
@@ -102,10 +114,10 @@ createPlantingFields();
 function createPlantingFields() {
   const columns = 7;
   const rows = 3;
-  const spacingX = 1.15;
+  const spacingX = 1;
   const spacingZ = 1.95;
   const startX = -(columns - 1) * spacingX / 2;
-  const startZ = 3.5 - (rows - 1) * spacingZ / 2;
+  const startZ = 3.30 - (rows - 1) * spacingZ / 2;
   const leftTwoPixelsOffset = getWorldOffsetForScreenPixels(-2);
 
   for (let row = 0; row < rows; row += 1) {
@@ -334,7 +346,59 @@ function finishWateringAnimation() {
     prompt?.remove();
     const index = activeWaterPrompts.indexOf(prompt);
     if (index >= 0) activeWaterPrompts.splice(index, 1);
+
+    const mound = plantedMounds.find((item) =>
+      item.position.distanceTo(wateredPosition) < 0.5,
+    );
+    if (mound) startCropGrowth(mound);
   }
+}
+
+function startHarvesting(mound) {
+  if (!player || !harvestingAction || isHarvesting) return;
+
+  const distance = Math.hypot(
+    player.position.x - mound.position.x,
+    player.position.z - mound.position.z,
+  );
+  if (distance > 1.2) {
+    pendingHarvest = mound;
+    moveTarget.set(mound.position.x, 0, mound.position.z);
+    return;
+  }
+
+  isHarvesting = true;
+  pendingHarvest = mound;
+  moveTarget.set(player.position.x, player.position.y, player.position.z);
+  harvestingAction.reset();
+  harvestingAction.enabled = true;
+  harvestingAction.setEffectiveWeight(1);
+  harvestingAction.setLoop(THREE.LoopOnce, 1);
+  harvestingAction.clampWhenFinished = true;
+  harvestingAction.play();
+
+  if (activePlayerAction && activePlayerAction !== harvestingAction) {
+    activePlayerAction.fadeOut(0.15);
+  }
+  activePlayerAction = harvestingAction;
+}
+
+function finishHarvestingAnimation() {
+  if (!pendingHarvest) return;
+
+  const crop = pendingHarvest.userData.crop;
+  vegetableInventory[crop] = (vegetableInventory[crop] || 0) + THREE.MathUtils.randInt(2, 4);
+
+  const inventoryInput = document.querySelector(`[data-vegetable="${crop}"]`);
+  if (inventoryInput) inventoryInput.value = vegetableInventory[crop];
+
+  scene.remove(pendingHarvest);
+  const moundIndex = plantedMounds.indexOf(pendingHarvest);
+  if (moundIndex >= 0) plantedMounds.splice(moundIndex, 1);
+
+  pendingHarvest = null;
+  isHarvesting = false;
+  activePlayerAction = null;
 }
 
 function spawnWaterDrops() {
@@ -386,12 +450,164 @@ function createSoilMound(position, crop) {
   mound.position.set(position.x, 0.06, position.z);
   mound.userData.crop = crop;
   mound.userData.isPlantingMound = true;
+  mound.userData.growthStage = 1;
   scene.add(mound);
   plantedMounds.push(mound);
 }
 
+function startCropGrowth(mound) {
+  mound.userData.growthStage = 1;
+  mound.userData.growthStartedAt = clock.elapsedTime;
+  mound.userData.finalVegetableAdded = false;
+  updateCropGrowth(clock.elapsedTime);
+}
+
+function updateCropGrowth(elapsedTime) {
+  for (const mound of plantedMounds) {
+    if (mound.userData.growthStartedAt === undefined) continue;
+
+    const elapsed = elapsedTime - mound.userData.growthStartedAt;
+    let stage = 1;
+    if (elapsed >= GROWTH_STAGE_DURATION * 3) stage = 4;
+    else if (elapsed >= GROWTH_STAGE_DURATION * 2) stage = 3;
+    else if (elapsed >= GROWTH_STAGE_DURATION) stage = 2;
+
+    if (mound.userData.growthStage === stage) continue;
+    mound.userData.growthStage = stage;
+    updateMoundGrowthVisual(mound, stage);
+  }
+}
+
+function clearGrowthVisual(mound) {
+  const visual = mound.getObjectByName('growthVisual');
+  if (!visual) return;
+  mound.remove(visual);
+  visual.traverse((child) => {
+    if (!child.isMesh) return;
+    child.geometry?.dispose();
+    child.material?.dispose?.();
+  });
+}
+
+function updateMoundGrowthVisual(mound, stage) {
+  clearGrowthVisual(mound);
+
+  if (stage === 2 || stage === 3) {
+    const visual = createProceduralPlant(stage);
+    visual.name = 'growthVisual';
+    mound.add(visual);
+    return;
+  }
+
+  if (stage === 4) {
+    const vegetable = getVegetableModel(mound.userData.crop);
+    if (!vegetable) {
+      mound.userData.growthStage = 3;
+      updateMoundGrowthVisual(mound, 3);
+      return;
+    }
+
+    vegetable.name = 'growthVisual';
+    mound.add(vegetable);
+  }
+}
+
+function createProceduralPlant(stage) {
+  const plant = new THREE.Group();
+  const scale = stage === 2 ? 0.55 : 0.82;
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035 * scale, 0.045 * scale, 0.75 * scale, 5),
+    new THREE.MeshStandardMaterial({ color: 0x4d8a43, flatShading: true }),
+  );
+  stem.position.y = 0.36 * scale;
+  stem.castShadow = true;
+  plant.add(stem);
+
+  for (const side of [-1, 1]) {
+    const leaf = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16 * scale, 6, 4),
+      new THREE.MeshStandardMaterial({ color: 0x64a84f, flatShading: true }),
+    );
+    leaf.scale.set(1.55, 0.35, 0.7);
+    leaf.position.set(side * 0.16 * scale, 0.38 * scale, 0);
+    leaf.rotation.z = side * 0.45;
+    leaf.castShadow = true;
+    plant.add(leaf);
+  }
+
+  plant.position.y = 0.18;
+  return plant;
+}
+
+function getVegetableModel(crop) {
+  if (!vegetableModels) return null;
+
+  const normalizedCrop = crop.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const candidates = [];
+  vegetableModels.traverse((object) => {
+    if (!object.name) return;
+    const normalizedName = object.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (normalizedName === normalizedCrop || normalizedName === `${normalizedCrop}_1`) {
+      candidates.push(object);
+    }
+  });
+
+  if (candidates.length === 0) {
+    vegetableModels.traverse((object) => {
+      if (!object.name) return;
+      const normalizedName = object.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      if (normalizedName.startsWith(normalizedCrop)) candidates.push(object);
+    });
+  }
+
+  const source = candidates.sort((a, b) => a.name.length - b.name.length)[0];
+  if (!source) return null;
+
+  const vegetable = source.clone(true);
+  vegetable.position.set(0, 0.28, 0);
+  vegetable.traverse((child) => {
+    if (!child.isMesh) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
+  });
+
+  const bounds = new THREE.Box3().setFromObject(vegetable);
+  const size = bounds.getSize(new THREE.Vector3());
+  const height = Math.max(size.y, 0.001);
+  const scale = 0.75 / height;
+  vegetable.scale.multiplyScalar(scale);
+
+  return vegetable;
+}
+
 createDebugToggle();
 createSeedControls();
+createVegetableInventoryControls();
+
+function createVegetableInventoryControls() {
+  const panel = document.createElement('div');
+  panel.id = 'vegetable-inventory-controls';
+  panel.innerHTML = `
+    <h2>Vegetais</h2>
+    ${['batata', 'cebola', 'cenoura', 'tomate'].map((item) => `
+      <label class="seed-control">
+        <span>${item[0].toUpperCase()}${item.slice(1)}</span>
+        <input type="number" min="0" step="1" value="0" data-vegetable="${item}">
+      </label>
+    `).join('')}
+  `;
+  document.body.append(panel);
+
+  panel.querySelectorAll('input').forEach((input) => {
+    input.addEventListener('input', () => {
+      const value = Math.max(0, Math.floor(Number(input.value) || 0));
+      input.value = value;
+      vegetableInventory[input.dataset.vegetable] = value;
+    });
+  });
+
+  applyDebugMode();
+}
 
 function createSeedControls() {
   const panel = document.createElement('div');
@@ -446,6 +662,7 @@ function applyDebugMode() {
   const panels = [
     document.getElementById('player-controls'),
     document.getElementById('seed-controls'),
+    document.getElementById('vegetable-inventory-controls'),
   ];
 
   panels.forEach((panel) => {
@@ -638,6 +855,15 @@ new GLTFLoader().load(
   (error) => console.error('Não foi possível carregar gameplay_primavera.glb', error),
 );
 
+new FBXLoader().load(
+  '/Assets/Models/Vegetables/gameplay_vegetais.fbx',
+  (vegetables) => {
+    vegetableModels = vegetables;
+  },
+  undefined,
+  (error) => console.error('Não foi possível carregar gameplay_vegetais.fbx', error),
+);
+
 let player;
 const moveTarget = new THREE.Vector3();
 let playerMixer;
@@ -815,9 +1041,15 @@ new GLTFLoader().load(
       wateringAction = playerMixer.clipAction(wateringClip);
     }
 
+    const harvestingClip = gltf.animations.find((clip) => clip.name === 'Colhendo');
+    if (harvestingClip) {
+      harvestingAction = playerMixer.clipAction(harvestingClip);
+    }
+
     playerMixer.addEventListener('finished', (event) => {
       if (event.action === plantingAction) finishPlantingAnimation();
       if (event.action === wateringAction) finishWateringAnimation();
+      if (event.action === harvestingAction) finishHarvestingAnimation();
     });
 
     applyPlayerSettings();
@@ -866,6 +1098,18 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
       if (distanceToPromptMound < 0.5) {
         startWatering(promptPosition);
       }
+      return;
+    }
+  }
+
+  const matureMoundHits = raycaster.intersectObjects(plantedMounds, true);
+  if (matureMoundHits.length > 0) {
+    let hitObject = matureMoundHits[0].object;
+    while (hitObject && !hitObject.userData.isPlantingMound) {
+      hitObject = hitObject.parent;
+    }
+    if (hitObject?.userData.growthStage === 4) {
+      startHarvesting(hitObject);
       return;
     }
   }
@@ -934,6 +1178,7 @@ function animate() {
   camera.position.y = cameraBasePosition.y + (cameraBreath - 0.5) * 0.12;
   camera.lookAt(cameraTarget);
   updateFlowerWind(clock.elapsedTime);
+  updateCropGrowth(clock.elapsedTime);
   if (playerMixer) playerMixer.update(delta);
   updateWaterPromptPositions();
   updateWaterDrops(delta);
@@ -953,7 +1198,19 @@ function animate() {
       }
     }
 
-    if (isPlanting || isWatering) {
+    if (pendingHarvest && !isHarvesting) {
+      const harvestDistance = Math.hypot(
+        player.position.x - pendingHarvest.position.x,
+        player.position.z - pendingHarvest.position.z,
+      );
+      if (harvestDistance <= 1.2) {
+        const mound = pendingHarvest;
+        pendingHarvest = null;
+        startHarvesting(mound);
+      }
+    }
+
+    if (isPlanting || isWatering || isHarvesting) {
       renderer.render(scene, camera);
       requestAnimationFrame(animate);
       return;
